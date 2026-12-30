@@ -97,10 +97,19 @@ FastAPI exposes Swagger UI at `http://127.0.0.1:8001/docs` when the backend is r
 - Demo mode is a separate, explicitly labeled local-only path.
 
 
+- Live Gemini and Supabase integration need configuration and external verification.
+- No migration was executed against a live Supabase project; no cross-user database integration test has been performed.
+- OCR is not supported; scanned PDFs return an explicit error.
+- The official Track B reference/sample contract was not present, so the existing local demo file is used instead.
+- Production hosting is deployed; verify CORS and authenticated data isolation using [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before treating production as fully validated.
+- DOCX export preserves clause text but not source formatting or tracked changes.
+- Add browser-driven frontend tests, encrypted document storage, OCR, audit-log hardening and production monitoring before handling confidential agreements.
 
 ## Deployment
 
-Deployment guidance for Vercel and Render is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). No live application URL is available because deployment has not been performed.
+The deployed application is available at [ClauseGuard AI](https://prinka-zycus-assignment.vercel.app), with its API at <https://clauseguard-ai-backend-95tw.onrender.com>. Configure Vercel with `VITE_API_URL=https://clauseguard-ai-backend-95tw.onrender.com`, `VITE_DEMO_MODE=false`, and `VITE_AUTH_REDIRECT_URL=https://prinka-zycus-assignment.vercel.app`. Configure Render with `APP_DEMO_MODE=false` and `ALLOWED_ORIGINS=https://prinka-zycus-assignment.vercel.app,http://localhost:5173,http://127.0.0.1:5173`, plus the backend-only Supabase and Gemini settings. Changes to Vite variables require a Vercel rebuild. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for all settings and live verification steps.
+
+The production CORS fix is not considered verified until the deployed backend preflight check returns HTTP 200 with the expected `Access-Control-Allow-Origin` header; the documented check must be run after redeploying.
 
 ## AI coding tools
 

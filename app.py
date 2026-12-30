@@ -27,14 +27,26 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / "backend" / ".env")
 
 app = FastAPI(title="ClauseGuard AI", version="1.0.0")
-allowed_origins = [
-    origin.strip()
-    for origin in os.getenv(
-        "ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    ).split(",")
-    if origin.strip()
-]
+
+DEFAULT_ALLOWED_ORIGINS = (
+    "https://prinka-zycus-assignment.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+
+
+def _configured_allowed_origins(configured_origins: str | None) -> list[str]:
+    additional_origins = [
+        origin.strip().rstrip("/")
+        for origin in (configured_origins or "").split(",")
+        if origin.strip()
+    ]
+    if "*" in additional_origins:
+        raise ValueError("ALLOWED_ORIGINS must not contain '*' when credentials are enabled.")
+    return list(dict.fromkeys((*DEFAULT_ALLOWED_ORIGINS, *additional_origins)))
+
+
+allowed_origins = _configured_allowed_origins(os.getenv("ALLOWED_ORIGINS"))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,

@@ -10,9 +10,60 @@ from docx import Document
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import app
+from app import _configured_allowed_origins, app
 from backend.security import AuthenticatedUser, require_user
 from backend.storage import SupabaseUserStore
+
+
+@pytest.mark.parametrize(
+    ("path", "method", "origin"),
+    [
+        ("/api/contracts", "GET", "https://prinka-zycus-assignment.vercel.app"),
+        ("/api/dashboard/stats", "GET", "http://localhost:5173"),
+        ("/api/analyze", "POST", "http://127.0.0.1:5173"),
+    ],
+)
+def test_cors_preflight_allows_configured_origins(
+    path: str,
+    method: str,
+    origin: str,
+) -> None:
+    response = TestClient(app).options(
+        path,
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+    allowed_headers = response.headers["access-control-allow-headers"].lower()
+    assert "authorization" in allowed_headers
+    assert "content-type" in allowed_headers
+
+
+def test_cors_preflight_rejects_unconfigured_origin() -> None:
+    response = TestClient(app).options(
+        "/api/contracts",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_origins_allow_additional_configured_origins_and_reject_wildcard() -> None:
+    origins = _configured_allowed_origins("https://preview.example, https://preview.example/")
+
+    assert origins.count("https://preview.example") == 1
+    with pytest.raises(ValueError, match="must not contain"):
+        _configured_allowed_origins("*")
 
 
 def test_health_sample_and_demo_analysis(monkeypatch) -> None:
