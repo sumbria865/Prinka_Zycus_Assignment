@@ -96,15 +96,7 @@ FastAPI exposes Swagger UI at `http://127.0.0.1:8001/docs` when the backend is r
 - `.env`, frontend build output, installed packages and `private/` are excluded by `.gitignore`.
 - Demo mode is a separate, explicitly labeled local-only path.
 
-## Limitations and future work
 
-- Live Gemini and Supabase integration need configuration and external verification.
-- No migration was executed against a live Supabase project; no cross-user database integration test has been performed.
-- OCR is not supported; scanned PDFs return an explicit error.
-- The official Track B reference/sample contract was not present, so the existing local demo file is used instead.
-- Production hosting is prepared in documentation only; the app is not deployed.
-- DOCX export preserves clause text but not source formatting or tracked changes.
-- Add browser-driven frontend tests, encrypted document storage, OCR, audit-log hardening and production monitoring before handling confidential agreements.
 
 ## Deployment
 
