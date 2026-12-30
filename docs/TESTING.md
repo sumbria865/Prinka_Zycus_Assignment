@@ -30,10 +30,11 @@ npm run build
 - Authentication required outside demo mode
 - TXT and invalid file upload handling; scanned PDF OCR error
 - DOCX export preserves unchanged clauses and applies only explicitly supplied edits
+- Missing-table PostgREST errors direct setup toward the Supabase migration
 
 ## Latest run
 
-The local Python suite passed **13 tests**. The frontend `npm.cmd run build` passed TypeScript and the Vite production build. Vite reported that the 559.18 kB main JavaScript chunk exceeds its 500 kB advisory threshold; this is a build warning, not a failure. The chart is emitted separately. A live Gemini smoke test on synthetic contract text completed all six LangGraph stages and returned structured findings. The local demo API and browser flow were exercised: sample load, demo analysis, review workspace and playbook rendering. DOCX export is covered by the API test; browser-triggered download was not verified.
+The local Python suite passed **14 tests**. The frontend `npm.cmd run build` passed TypeScript and the Vite production build. Vite reported that the 559.18 kB main JavaScript chunk exceeds its 500 kB advisory threshold; this is a build warning, not a failure. The chart is emitted separately. A live Gemini smoke test on synthetic contract text completed all six LangGraph stages and returned structured findings. The local demo API and browser flow were exercised: sample load, demo analysis, review workspace and playbook rendering. DOCX export is covered by the API test; browser-triggered download was not verified.
 
 ## Not verified
 

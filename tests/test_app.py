@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import io
 
+import httpx
 import pymupdf
+import pytest
 from docx import Document
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import app
 from backend.security import AuthenticatedUser, require_user
+from backend.storage import SupabaseUserStore
 
 
 def test_health_sample_and_demo_analysis(monkeypatch) -> None:
@@ -77,6 +82,35 @@ def test_live_analysis_reports_missing_gemini_configuration(monkeypatch) -> None
 
     assert response.status_code == 503
     assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def test_missing_supabase_table_returns_migration_guidance(monkeypatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "publishable-test-key")
+
+    class MissingTableClient:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args) -> None:
+            return None
+
+        async def request(self, *_args, **_kwargs):
+            return httpx.Response(404, json={"code": "PGRST205"})
+
+    monkeypatch.setattr("backend.storage.httpx.AsyncClient", MissingTableClient)
+    store = SupabaseUserStore(
+        AuthenticatedUser(user_id="test-user", email=None, access_token="test-token")
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(store.request("GET", "playbooks"))
+
+    assert error.value.status_code == 503
+    assert "Apply the initial database migration" in error.value.detail
 
 
 def test_txt_extraction_and_invalid_upload(monkeypatch) -> None:

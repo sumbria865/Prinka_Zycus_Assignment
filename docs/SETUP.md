@@ -85,6 +85,8 @@ Open the Vite URL shown in the terminal.
 
 The backend accepts only a publishable/anon key and user access token for RLS-scoped API access. **Do not place a service-role key, direct database password or Gemini key in the frontend.** The app does not need the database connection string.
 
+To apply the migration with local `psql` instead of the Dashboard SQL Editor, add a private `SUPABASE_DB_URL` connection URI to `backend/.env`. Use it only for the migration; never commit it or paste it into chat. The runtime API does not use this variable.
+
 ## Checks
 
 ```powershell

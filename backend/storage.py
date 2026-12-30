@@ -61,6 +61,19 @@ class SupabaseUserStore:
             )
         if response.status_code >= 500:
             raise HTTPException(status_code=502, detail="The database could not complete the request.")
+        if response.status_code == 404:
+            try:
+                error_body = response.json()
+            except ValueError:
+                error_body = {}
+            if isinstance(error_body, dict) and error_body.get("code") == "PGRST205":
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Supabase is missing a required table or its schema cache is stale. "
+                        "Apply the initial database migration and retry."
+                    ),
+                )
         if response.status_code >= 400:
             raise HTTPException(status_code=422, detail="The database rejected the requested data.")
         if response.status_code == 204 or not response.content:
