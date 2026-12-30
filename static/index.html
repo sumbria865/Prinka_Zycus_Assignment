@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClauseGuard AI</title>
+<style>
+body{margin:0;font:15px/1.6 Inter,system-ui,sans-serif;background:#F8FAFC;color:#334155}
+nav{background:#0F172A;padding:12px 24px;display:flex;gap:24px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none}nav a[aria-current]{border-bottom:2px solid #6366F1}
+main{max-width:1100px;margin:auto;padding:24px}h1,h2{color:#0F172A}
+button{background:#4F46E5;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;margin:4px 4px 4px 0}
+button:disabled{opacity:.5}textarea{width:100%;box-sizing:border-box;border:1px solid #E2E8F0;border-radius:8px;padding:8px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:16px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.pane{max-height:70vh;overflow:auto}.hit{outline:3px solid #6366F1}
+.violation{color:#DC2626}.uncertain,.insufficient{color:#D97706}.compliant{color:#16A34A}
+</style>
+<nav><a href="#home">ClauseGuard AI</a><a href="#new">New review</a><a href="#review">Review</a><a href="#queue">Review queue</a><a href="#playbook">Playbook</a></nav>
+<main id="m"></main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+let S=null; try{S=JSON.parse(localStorage.getItem('cg'))}catch{}
+const save=()=>localStorage.setItem('cg',JSON.stringify(S));
+const SAMPLE=`1. Fees. Payment is due Net 15 from the invoice date.
+2. Term. This Agreement renews automatically unless notice is given 10 days before expiry.
+3. Termination. Either party may terminate for convenience on 60 days' notice.
+4. Liability. Vendor's total liability is capped at fees paid in the prior 3 months.
+5. Damages. Neither party is liable for consequential damages.
+6. Indemnity. Customer shall indemnify Vendor against all claims.
+7. Law. This Agreement is governed by the laws of the Vendor's home state.`;
+async function api(url,opt){const r=await fetch(url,opt);if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.detail||'Request failed')}return r}
+const json=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+const pages={
+home:()=>`<h1>Review contracts with confidence</h1><p>Upload a vendor contract, check it against seven playbook rules, then decide on each change.</p><button onclick="location.hash='new'">Get started</button><button onclick="sample()">Try sample</button>`,
+new:()=>`<h1>New review</h1><div class="card"><input type="file" accept=".docx,.pdf,.txt" onchange="upload(this.files[0])"><p>Or paste the contract text:</p><textarea id="t" rows="12"></textarea><button id="go" onclick="run()">Analyze contract</button><button onclick="$('#t').value=SAMPLE">Load sample</button><p id="err" role="alert" class="violation"></p></div>`,
+review:()=>list(S?.findings),
+queue:()=>list(S?.findings.filter(f=>f.review&&!['accepted','rejected'].includes(f.decision))),
+playbook:()=>`<h1>Playbook v1</h1>`+[['Liability','Cap at most 12 months of fees'],['Termination for convenience','At least 30 days’ written notice'],['Auto-renewal','30 days’ notice, no penalty'],['Data ownership','Stays with Zycus or its customer'],['Indemnification','Mutual'],['Payment','Net 30 or longer'],['Governing law','Neutral or Zycus-favorable']].map(r=>`<div class="card"><b>${r[0]}</b><br>${r[1]}</div>`).join('')};
+function list(items){if(!S)return '<h1>No review yet</h1><p>Start with New review.</p>';
+const open=S.findings.filter(f=>f.status!='compliant'&&!['accepted','rejected'].includes(f.decision)).length;
+return `<h1>${open} unresolved findings</h1><p>${S.steps.map(esc).join('. ')}.</p><button onclick="download()">Export revised Word draft</button><div class="two"><div class="pane">${S.clauses.map((c,i)=>`<div class="card" id="c${i}">${esc(c)}</div>`).join('')}</div><div class="pane">${items.map(card).join('')||'<p>Nothing to review.</p>'}</div></div>`}
+function card(f){const k=S.findings.indexOf(f);return `<div class="card" onclick="show(${f.clause})"><b>${esc(f.category)}</b> <span class="${f.status}">${f.status}, ${f.severity} severity</span><p>${esc(f.reason)}<br><small>Rule ${f.rule}: ${esc(f.requirement)}${f.review?'. Human review required.':''}</small></p>${f.clause!=null&&f.status!='compliant'?`<p><del>${esc(S.clauses[f.clause])}</del></p><textarea id="e${k}" rows="3" aria-label="Replacement wording">${esc(f.replacement)}</textarea><textarea id="n${k}" rows="1" placeholder="Comment (required for uncertain findings)">${esc(f.note||'')}</textarea>${['accepted','rejected','escalated','pending'].map((d,j)=>`<button onclick="decide(${k},'${d}')">${['Accept','Reject','Escalate','Undo'][j]}</button>`).join('')}<div>Decision: <b>${f.decision||'pending'}</b></div>`:''}</div>`}
+function show(i){document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));const e=$('#c'+i);if(e){e.classList.add('hit');e.scrollIntoView({block:'nearest'})}}
+function decide(k,d){const f=S.findings[k],text=$('#e'+k).value.trim(),note=$('#n'+k).value.trim();
+if(d=='accepted'){if(!text)return alert('Enter replacement wording first.');
+if(S.findings.some(o=>o!==f&&o.clause===f.clause&&o.decision=='accepted'))return alert('Another accepted edit already changes this clause. Undo it first.')}
+if(f.review&&(d=='accepted'||d=='rejected')&&!note)return alert('Add a comment explaining your decision.');
+Object.assign(f,{decision:d,replacement:text,note});save();render()}
+async function run(){const b=$('#go');b.disabled=true;try{S=await(await api('/api/analyze',json({text:$('#t').value}))).json();save();location.hash='review'}catch(e){$('#err').textContent=e.message}b.disabled=false}
+async function upload(file){const d=new FormData();d.append('file',file);try{$('#t').value=(await(await api('/api/extract',{method:'POST',body:d})).json()).text}catch(e){$('#err').textContent=e.message}}
+function sample(){location.hash='new';setTimeout(()=>$('#t').value=SAMPLE,50)}
+async function download(){if(!confirm('Export accepted changes only? Unresolved clauses stay as they are.'))return;
+const edits={};S.findings.filter(f=>f.decision=='accepted').forEach(f=>edits[f.clause]=f.replacement);
+try{const a=document.createElement('a');a.href=URL.createObjectURL(await(await api('/api/export',json({clauses:S.clauses,edits}))).blob());a.download='revised-draft.docx';a.click()}catch(e){alert(e.message)}}
+function render(){const p=location.hash.slice(1)||'home';$('#m').innerHTML=(pages[p]||pages.home)();document.querySelectorAll('nav a').forEach(a=>a.hash=='#'+p?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+onhashchange=render;render();
+</script></html>
