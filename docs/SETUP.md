@@ -78,9 +78,9 @@ Open the Vite URL shown in the terminal.
 1. In Supabase, create a project and copy its project URL and publishable key from **Project Settings → API**.
 2. In Google AI Studio, create a **new Gemini API key**. Rotate the key pasted into chat before using the integration.
 3. Copy `backend/.env.example` to `backend/.env` and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `APP_DEMO_MODE=false`.
-4. Copy `frontend/.env.example` to `frontend/.env`; set the same Supabase project URL and publishable key in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, set `VITE_DEMO_MODE=false`, and set `VITE_API_URL=http://127.0.0.1:8001`.
+4. Copy `frontend/.env.example` to `frontend/.env`; set the same Supabase project URL and publishable key in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, set `VITE_DEMO_MODE=false`, `VITE_API_URL=http://127.0.0.1:8001`, and `VITE_AUTH_REDIRECT_URL=http://localhost:5173`.
 5. In Supabase SQL Editor, run `supabase/migrations/202612300001_initial.sql`.
-6. In Supabase Authentication settings, configure email verification and the local redirect URL `http://localhost:5173`.
+6. In Supabase Authentication → URL Configuration, set the local Site URL to `http://localhost:5173` and add `http://localhost:5173/**` to the allowed redirect URLs.
 7. Restart both development servers after editing environment files.
 
 The backend accepts only a publishable/anon key and user access token for RLS-scoped API access. **Do not place a service-role key, direct database password or Gemini key in the frontend.** The app does not need the database connection string.
@@ -104,5 +104,6 @@ The first command runs backend tests. The second changes into the frontend folde
 - If a local port is in use, choose a free backend port and update `ALLOWED_ORIGINS` and `VITE_API_URL` to match.
 - If browser requests fail CORS, add the exact frontend origin (scheme, host and port) to backend `ALLOWED_ORIGINS`.
 - If live analysis returns 503, verify `GEMINI_API_KEY` exists in `backend/.env` and restart FastAPI.
+- If an email verification link is expired or redirects to the wrong local port, configure the local Site URL and allowed redirect URL above, then request a new email link. A phone cannot reach `localhost`; phone sign-in requires a deployed HTTPS frontend URL.
 
 See [DEBUGGING.md](DEBUGGING.md) for observed errors and their verified fixes.

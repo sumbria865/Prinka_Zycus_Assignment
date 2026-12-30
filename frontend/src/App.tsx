@@ -622,12 +622,13 @@ function LoadingScreen() {
 }
 
 function AuthScreen({ onDemo }: { onDemo: () => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'reset' | 'resend'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL || location.origin).replace(/\/+$/, '')
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError('')
@@ -636,11 +637,23 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
     setBusy(true)
     try {
       if (mode === 'register') {
-        const { data, error: authError } = await supabase.auth.signUp({ email, password })
+        const { data, error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: authRedirectUrl },
+        })
         if (authError) throw authError
         setMessage(data.session ? 'Account created.' : 'Check your email to verify your account.')
+      } else if (mode === 'resend') {
+        const { error: authError } = await supabase.auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: authRedirectUrl },
+        })
+        if (authError) throw authError
+        setMessage('If this account needs verification, a new confirmation email is on its way.')
       } else if (mode === 'reset') {
-        const { error: authError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset-password` })
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${authRedirectUrl}/reset-password` })
         if (authError) throw authError
         setMessage('If the address is registered, a reset link is on its way.')
       } else {
@@ -651,9 +664,10 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
       setError(reason instanceof Error ? reason.message : 'Authentication failed.')
     } finally { setBusy(false) }
   }
-  const title = mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back'
+  const title = mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : mode === 'resend' ? 'Resend verification email' : 'Welcome back'
+  const emailOnly = mode === 'reset' || mode === 'resend'
   return <div className="auth-page"><Toaster position="bottom-right" richColors /><div className="auth-brand"><div className="brand-mark"><Shield size={20} strokeWidth={2.5} /></div><div><strong>clauseguard</strong><span>CONTRACT INTELLIGENCE</span></div></div><div className="auth-layout"><div className="auth-story"><div className="eyebrow"><span className="eyebrow-dot" /> BETTER REVIEWS START HERE</div><h1>Bring clarity<br />to every <em>clause.</em></h1><p>Understand contract risk faster with structured playbook checks and decisions your team can trust.</p><div className="auth-proof"><div className="proof-icon"><Shield size={17} /></div><span>Evidence-led findings. Human-approved edits.</span></div></div>
-    <Card className="auth-card"><CardHeader><div className="auth-card-icon"><LockKeyhole size={19} /></div><CardTitle>{title}</CardTitle><p className="card-subtitle">{mode === 'reset' ? 'Enter your email and we’ll send a secure reset link.' : mode === 'register' ? 'Create a secure workspace account to get started.' : 'Sign in to continue to your workspace.'}</p></CardHeader><CardContent><form onSubmit={(event) => void submit(event)} className="auth-form"><label className="field-label" htmlFor="auth-email">Work email</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" />{mode !== 'reset' && <><label className="field-label" htmlFor="auth-password">Password</label><input id="auth-password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></>}{error && <div role="alert" className="error-banner">{error}</div>}{message && <div className="success-banner">{message}</div>}<Button className="w-full" size="lg" disabled={busy}>{busy ? 'Please wait...' : mode === 'register' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in'} <ArrowRight size={16} /></Button></form><div className="auth-switch">{mode === 'login' ? <><button onClick={() => setMode('reset')}>Forgot password?</button><span>New to ClauseGuard? <button onClick={() => setMode('register')}>Create account</button></span></> : <button onClick={() => setMode('login')}><ArrowLeft size={14} /> Back to sign in</button>}</div>{demoMode && <><div className="auth-divider"><span /> OR <span /></div><Button variant="outline" className="w-full" onClick={onDemo}><Sparkles size={16} /> Explore local demo</Button><p className="demo-disclaimer">Demo data stays in this browser and is separate from signed-in accounts.</p></>}</CardContent></Card>
+    <Card className="auth-card"><CardHeader><div className="auth-card-icon"><LockKeyhole size={19} /></div><CardTitle>{title}</CardTitle><p className="card-subtitle">{mode === 'reset' ? 'Enter your email and we’ll send a secure reset link.' : mode === 'resend' ? 'Enter your email and we’ll send a fresh confirmation link if it needs verification.' : mode === 'register' ? 'Create a secure workspace account to get started.' : 'Sign in to continue to your workspace.'}</p></CardHeader><CardContent><form onSubmit={(event) => void submit(event)} className="auth-form"><label className="field-label" htmlFor="auth-email">Work email</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" />{!emailOnly && <><label className="field-label" htmlFor="auth-password">Password</label><input id="auth-password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></>}{error && <div role="alert" className="error-banner">{error}</div>}{message && <div className="success-banner">{message}</div>}<Button className="w-full" size="lg" disabled={busy}>{busy ? 'Please wait...' : mode === 'register' ? 'Create account' : mode === 'reset' ? 'Send reset link' : mode === 'resend' ? 'Resend verification email' : 'Sign in'} <ArrowRight size={16} /></Button></form><div className="auth-switch">{mode === 'login' ? <><button onClick={() => setMode('reset')}>Forgot password?</button><button onClick={() => setMode('resend')}>Resend verification email</button><span>New to ClauseGuard? <button onClick={() => setMode('register')}>Create account</button></span></> : <button onClick={() => setMode('login')}><ArrowLeft size={14} /> Back to sign in</button>}</div>{demoMode && <><div className="auth-divider"><span /> OR <span /></div><Button variant="outline" className="w-full" onClick={onDemo}><Sparkles size={16} /> Explore local demo</Button><p className="demo-disclaimer">Demo data stays in this browser and is separate from signed-in accounts.</p></>}</CardContent></Card>
   </div><div className="auth-footer"><span>© {new Date().getFullYear()} ClauseGuard AI</span><span>AI-assisted review · Not legal advice</span></div></div>
 }
 
